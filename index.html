@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>英语阅读记录 - WPS云文档后台示例</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 40px auto; padding: 0 16px; color: #222; }
+    .card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+    input, button { padding: 8px 12px; margin: 4px 0; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
+    input { width: 100%; box-sizing: border-box; }
+    button { background: #2563eb; color: #fff; border: none; cursor: pointer; margin-top: 8px; }
+    button:disabled { background: #93c5fd; }
+    .item { border-bottom: 1px solid #f0f0f0; padding: 10px 0; }
+    .meta { font-size: 12px; color: #666; }
+  </style>
+</head>
+<body>
+  <h2>英语阅读记录本</h2>
+
+  <div class="card">
+    <input id="date" type="date" />
+    <input id="title" placeholder="书名或外刊文章标题" />
+    <input id="minutes" placeholder="阅读时长（如：25 min）" />
+    <input id="note" placeholder="一句话复述或好词积累" />
+    <button id="submitBtn" onclick="addRecord()">保存到 WPS 云文档</button>
+  </div>
+
+  <div class="card">
+    <h3>历史记录 <button onclick="loadRecords()" style="float:right;margin:0;padding:4px 10px;">刷新</button></h3>
+    <div id="list">加载中...</div>
+  </div>
+
+  <script>
+
+    // 默认填入今天日期
+    document.getElementById("date").valueAsDate = new Date();
+
+    // 通用请求封装：WPS AirScript 要求 POST 且参数放在 Context.argv 中
+    async function callWpsApi(argvPayload) {
+      const res = await fetch("/api/wps", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ Context: { argv: argvPayload } })
+      });
+      return res.json();
+    }
+
+    // 读取列表
+    async function loadRecords() {
+      const listEl = document.getElementById("list");
+      listEl.innerHTML = "正在从 WPS 云文档读取...";
+      try {
+        const res = await callWpsApi({ action: "list" });
+        // AirScript 返回结果通常包裹在 data.result 中
+        const rows = res?.data?.result?.data || [];
+        if (!rows.length) {
+          listEl.innerHTML = "暂无记录";
+          return;
+        }
+        listEl.innerHTML = rows.map(r => `
+          <div class="item">
+            <strong>${r.title}</strong>
+            <div class="meta">${r.date} · ${r.minutes}</div>
+            <div>${r.note}</div>
+          </div>
+        `).join("");
+      } catch (err) {
+        listEl.innerHTML = "读取失败（请检查控制台跨域或 Token 配置）";
+        console.error(err);
+      }
+    }
+
+    // 新增记录
+    async function addRecord() {
+      const btn = document.getElementById("submitBtn");
+      const payload = {
+        action: "add",
+        date: document.getElementById("date").value,
+        title: document.getElementById("title").value.trim(),
+        minutes: document.getElementById("minutes").value.trim(),
+        note: document.getElementById("note").value.trim()
+      };
+      if (!payload.title) return alert("请填写书名或文章");
+
+      btn.disabled = true;
+      btn.textContent = "保存中...";
+      try {
+        await callWpsApi(payload);
+        document.getElementById("title").value = "";
+        document.getElementById("note").value = "";
+        await loadRecords();
+      } catch (err) {
+        alert("保存失败，请查看浏览器控制台报错");
+        console.error(err);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "保存到 WPS 云文档";
+      }
+    }
+
+    loadRecords();
+  </script>
+</body>
+</html>
