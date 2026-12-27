@@ -2,7 +2,7 @@
  * WPS 多维表 / 表格 AirScript 后端脚本
  * 配合前端 index.html 与 /api/wps 接口使用
  * 
- * 表格列结构建议（第1行为表头，脚本会自动初始化）：
+ * 表格列结构（第1行为表头，脚本会自动初始化）：
  * A列: 记录ID (id)
  * B列: 阅读日期 (date)
  * C列: 系列 (series)
@@ -40,7 +40,6 @@ function main() {
       return { success: false, error: "缺少必要字段(date 或 title)" };
     }
 
-    // 找到当前最后一行
     const usedRange = sheet.UsedRange;
     const lastRow = usedRange ? usedRange.Rows.Count : 1;
     const targetRow = lastRow + 1;
@@ -62,7 +61,58 @@ function main() {
     };
   }
 
-  // 2. 查询所有历史阅读记录
+  // 2. 修改单条阅读记录
+  if (action === "update") {
+    const rec = argv.record;
+    if (!rec || !rec.id) {
+      return { success: false, error: "缺少记录ID(id)" };
+    }
+
+    const targetRow = findRowById(sheet, rec.id);
+    if (targetRow === -1) {
+      return { success: false, error: "未找到对应的记录ID: " + rec.id };
+    }
+
+    sheet.Range(`A${targetRow}:G${targetRow}`).Value = [[
+      String(rec.id),
+      String(rec.date || ""),
+      String(rec.series || ""),
+      String(rec.title || ""),
+      String(rec.bookId || ""),
+      String(rec.cover || ""),
+      String(rec.note || "")
+    ]];
+
+    return {
+      success: true,
+      message: "记录已更新",
+      row: targetRow
+    };
+  }
+
+  // 3. 删除单条阅读记录
+  if (action === "delete") {
+    const id = argv.id || (argv.record && argv.record.id);
+    if (!id) {
+      return { success: false, error: "缺少记录ID(id)" };
+    }
+
+    const targetRow = findRowById(sheet, id);
+    if (targetRow === -1) {
+      return { success: false, error: "未找到对应的记录ID: " + id };
+    }
+
+    // 删除整行，下方行自动上移
+    sheet.Rows(targetRow).Delete();
+
+    return {
+      success: true,
+      message: "记录已删除",
+      row: targetRow
+    };
+  }
+
+  // 4. 查询所有历史阅读记录
   if (action === "list") {
     const usedRange = sheet.UsedRange;
     const totalRows = usedRange ? usedRange.Rows.Count : 0;
@@ -77,7 +127,6 @@ function main() {
 
     for (let i = 0; i < values.length; i++) {
       const row = values[i];
-      // 跳过空行
       if (!row || (!row[1] && !row[3])) continue;
 
       records.push({
@@ -101,6 +150,26 @@ function main() {
   }
 
   return { success: false, error: "未知的 action 类型: " + action };
+}
+
+/**
+ * 根据记录ID查找对应的行号（未找到返回 -1）
+ */
+function findRowById(sheet, targetId) {
+  const usedRange = sheet.UsedRange;
+  const totalRows = usedRange ? usedRange.Rows.Count : 0;
+  if (totalRows <= 1) return -1;
+
+  const idValues = sheet.Range(`A2:A${totalRows}`).Value;
+  const searchStr = String(targetId).trim();
+
+  for (let i = 0; i < idValues.length; i++) {
+    const cellVal = idValues[i][0];
+    if (cellVal !== null && cellVal !== undefined && String(cellVal).trim() === searchStr) {
+      return i + 2; // 数据从第2行开始
+    }
+  }
+  return -1;
 }
 
 /**

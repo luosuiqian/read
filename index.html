@@ -452,7 +452,6 @@
     <section id="view-stats" class="view-section">
       <div class="summary-header">
         <span id="stats-summary-text">共读过 0 本书，累计 0 次</span>
-        <span>按书目顺序排列</span>
       </div>
       <div id="stats-list"></div>
     </section>
@@ -793,13 +792,10 @@
 
       const map = new Map();
       records.forEach(item => {
-        const matchedIndex = BOOKS.findIndex(b => b.id === item.bookId || b.title === item.title);
-        const matched = matchedIndex !== -1 ? BOOKS[matchedIndex] : null;
-        const key = matched ? matched.id : (item.bookId || item.title);
-
+        const key = item.bookId || item.title;
         if (!map.has(key)) {
+          const matched = BOOKS.find(b => b.id === item.bookId || b.title === item.title);
           map.set(key, {
-            orderIndex: matchedIndex !== -1 ? matchedIndex : 99999,
             title: item.title,
             series: item.series || (matched ? matched.seriesName : "绘本"),
             seriesKey: matched ? matched.series : "oxford",
@@ -810,14 +806,7 @@
         map.get(key).entries.push({ date: item.date, note: item.note });
       });
 
-      // 按书目原始编号顺序排列（牛津树 01->62，培生 01->35）
-      const grouped = Array.from(map.values()).sort((a, b) => {
-        if (a.orderIndex !== b.orderIndex) {
-          return a.orderIndex - b.orderIndex;
-        }
-        return (a.title || "").localeCompare(b.title || "");
-      });
-
+      const grouped = Array.from(map.values()).sort((a, b) => b.entries.length - a.entries.length);
       summaryEl.textContent = `共读过 ${grouped.length} 本书，累计 ${records.length} 次`;
 
       container.innerHTML = grouped.map(book => {
