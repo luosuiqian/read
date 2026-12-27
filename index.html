@@ -2,104 +2,890 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>英语阅读记录 - WPS云文档后台示例</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>英语阅读记录本</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 40px auto; padding: 0 16px; color: #222; }
-    .card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
-    input, button { padding: 8px 12px; margin: 4px 0; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
-    input { width: 100%; box-sizing: border-box; }
-    button { background: #2563eb; color: #fff; border: none; cursor: pointer; margin-top: 8px; }
-    button:disabled { background: #93c5fd; }
-    .item { border-bottom: 1px solid #f0f0f0; padding: 10px 0; }
-    .meta { font-size: 12px; color: #666; }
+    :root {
+      --primary: #4f46e5;
+      --primary-light: #eef2ff;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text-main: #1e293b;
+      --text-sub: #64748b;
+      --border: #e2e8f0;
+      --success: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text-main);
+      padding-bottom: 76px;
+      line-height: 1.5;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--card);
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .sync-btn {
+      background: var(--primary-light);
+      color: var(--primary);
+      border: none;
+      padding: 6px 12px;
+      border-radius: 16px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .container {
+      padding: 14px;
+      max-width: 540px;
+      margin: 0 auto;
+    }
+
+    .view-section {
+      display: none;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--text-main);
+    }
+
+    input[type="date"],
+    textarea {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      font-family: inherit;
+      background: #f8fafc;
+      color: var(--text-main);
+    }
+
+    input[type="date"]:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: #fff;
+    }
+
+    .book-selector-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 12px;
+      background: #f8fafc;
+      cursor: pointer;
+    }
+
+    .book-selector-box.selected {
+      border-style: solid;
+      border-color: var(--primary);
+      background: var(--primary-light);
+    }
+
+    .book-cover-thumb {
+      width: 52px;
+      height: 68px;
+      object-fit: cover;
+      border-radius: 6px;
+      background: #e2e8f0;
+      flex-shrink: 0;
+    }
+
+    .book-info-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .book-series-badge {
+      display: inline-block;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #e2e8f0;
+      color: #475569;
+      margin-bottom: 4px;
+    }
+
+    .book-series-badge.oxford {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+
+    .book-series-badge.pearson {
+      background: #fef3c7;
+      color: #b45309;
+    }
+
+    .book-title-text {
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+    }
+
+    .summary-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: var(--text-sub);
+    }
+
+    .record-item {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .record-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .record-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .count-pill {
+      background: var(--primary);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 12px;
+      flex-shrink: 0;
+    }
+
+    .date-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .date-tag {
+      font-size: 12px;
+      background: #f1f5f9;
+      color: #334155;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .note-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: #f8fafc;
+      border-left: 3px solid #cbd5e1;
+      font-size: 13px;
+      color: #475569;
+      border-radius: 0 6px 6px 0;
+    }
+
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+
+    .modal-mask.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      background: var(--card);
+      height: 85vh;
+      border-radius: 20px 20px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-header h3 {
+      font-size: 16px;
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      font-size: 22px;
+      color: var(--text-sub);
+      padding: 0 6px;
+      cursor: pointer;
+    }
+
+    .filter-bar {
+      padding: 10px 16px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .series-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .tab-chip {
+      flex: 1;
+      padding: 8px;
+      text-align: center;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #e2e8f0;
+      color: #475569;
+      border: none;
+      cursor: pointer;
+    }
+
+    .tab-chip.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    .book-list-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 16px;
+    }
+
+    .book-option-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+    }
+
+    .book-option-row:active {
+      background: #f8fafc;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 62px;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      display: flex;
+      z-index: 30;
+    }
+
+    .nav-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: var(--text-sub);
+      border: none;
+      background: none;
+      cursor: pointer;
+      gap: 3px;
+    }
+
+    .nav-item.active {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .nav-icon {
+      font-size: 18px;
+    }
+
+    .toast {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(30, 41, 59, 0.92);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 13px;
+      z-index: 100;
+      display: none;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 16px;
+      color: var(--text-sub);
+      font-size: 14px;
+    }
   </style>
 </head>
 <body>
-  <h2>英语阅读记录本</h2>
 
-  <div class="card">
-    <input id="date" type="date" />
-    <input id="title" placeholder="书名或外刊文章标题" />
-    <input id="minutes" placeholder="阅读时长（如：25 min）" />
-    <input id="note" placeholder="一句话复述或好词积累" />
-    <button id="submitBtn" onclick="addRecord()">保存到 WPS 云文档</button>
+  <header>
+    <h1>英语阅读记录本</h1>
+    <button class="sync-btn" onclick="fetchRecords()">刷新同步</button>
+  </header>
+
+  <div id="toast" class="toast"></div>
+
+  <main class="container">
+    <section id="view-record" class="view-section active">
+      <div class="card">
+        <div class="form-group">
+          <label class="form-label">阅读日期</label>
+          <input type="date" id="read-date" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">选择绘本</label>
+          <div id="selected-book-box" class="book-selector-box" onclick="openBookModal()">
+            <img id="preview-cover" class="book-cover-thumb" src="" alt="" style="display:none;" />
+            <div class="book-info-text">
+              <div id="preview-placeholder" style="color:#64748b; font-size:14px;">点击从「牛津树」或「培生」中选择书籍 ›</div>
+              <div id="preview-detail" style="display:none;">
+                <span id="preview-series" class="book-series-badge"></span>
+                <div id="preview-title" class="book-title-text"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">阅读备注（可选）</label>
+          <textarea id="read-note" rows="3" placeholder="记录孩子表现、生词或阅读感受..."></textarea>
+        </div>
+
+        <button id="submit-btn" class="btn-primary" onclick="saveRecord()">保存到 WPS 云文档</button>
+      </div>
+    </section>
+
+    <section id="view-stats" class="view-section">
+      <div class="summary-header">
+        <span id="stats-summary-text">共读过 0 本书，累计 0 次</span>
+        <span>按书目顺序排列</span>
+      </div>
+      <div id="stats-list"></div>
+    </section>
+
+    <section id="view-history" class="view-section">
+      <div class="summary-header">
+        <span>按阅读时间倒序排列</span>
+      </div>
+      <div id="history-list"></div>
+    </section>
+  </main>
+
+  <div id="book-modal" class="modal-mask" onclick="closeModalOnMask(event)">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>选择绘本</h3>
+        <button class="close-btn" onclick="closeBookModal()">×</button>
+      </div>
+      <div class="filter-bar">
+        <div class="series-tabs">
+          <button class="tab-chip active" onclick="filterSeries('all', this)">全部 (97)</button>
+          <button class="tab-chip" onclick="filterSeries('oxford', this)">牛津树 (62)</button>
+          <button class="tab-chip" onclick="filterSeries('pearson', this)">培生 (35)</button>
+        </div>
+        <input type="text" id="book-search" class="search-input" placeholder="输入书名或编号搜索..." oninput="renderBookOptions()" />
+      </div>
+      <div id="book-options-container" class="book-list-scroll"></div>
+    </div>
   </div>
 
-  <div class="card">
-    <h3>历史记录 <button onclick="loadRecords()" style="float:right;margin:0;padding:4px 10px;">刷新</button></h3>
-    <div id="list">加载中...</div>
-  </div>
+  <nav class="bottom-nav">
+    <button class="nav-item active" onclick="switchTab('record', this)">
+      <span class="nav-icon">✍️</span>
+      <span>打卡记录</span>
+    </button>
+    <button class="nav-item" onclick="switchTab('stats', this)">
+      <span class="nav-icon">📊</span>
+      <span>阅读统计</span>
+    </button>
+    <button class="nav-item" onclick="switchTab('history', this)">
+      <span class="nav-icon">🕒</span>
+      <span>历史明细</span>
+    </button>
+  </nav>
 
   <script>
+    const BOOKS = [
+      { id: "ox-01", series: "oxford", seriesName: "牛津树", title: "01. At school", cover: "620a8cde6a0c488a1c4a5c17-b3326086880c3d100f10.jpg" },
+      { id: "ox-02", series: "oxford", seriesName: "牛津树", title: "02. Getting up", cover: "db4fbedb376f416a40617a7b-e669719fa4dd1869ec17.jpg" },
+      { id: "ox-03", series: "oxford", seriesName: "牛津树", title: "03. Look Out!", cover: "6908dd55601405ae99056d58-24360c83e9736d64691c.jpg" },
+      { id: "ox-04", series: "oxford", seriesName: "牛津树", title: "04. The haircut", cover: "09150bc3285aec63d3b67fe7-dec8c6731dbe9b4b55e8.jpg" },
+      { id: "ox-05", series: "oxford", seriesName: "牛津树", title: "05. The Lost Teddy", cover: "5c89fedba51ce3e27b9b1d3d-fe376f2884a0d4f1732a.jpg" },
+      { id: "ox-06", series: "oxford", seriesName: "牛津树", title: "06. The Library", cover: "9509022053e82bdc34281ea5-2f013669410466ffad57.jpg" },
+      { id: "ox-07", series: "oxford", seriesName: "牛津树", title: "07. The Swing Ball", cover: "bg_202401250221487T62U8Z8U9.png" },
+      { id: "ox-08", series: "oxford", seriesName: "牛津树", title: "08. The ice cream", cover: "8dde6821a064c107223f348b-335774b5858161e5aa74.jpg" },
+      { id: "ox-09", series: "oxford", seriesName: "牛津树", title: "09. Can you see me?", cover: "8bcba31bba9c16cf3a165bdf-10c76f43d1b43b9d1f0f.jpg" },
+      { id: "ox-10", series: "oxford", seriesName: "牛津树", title: "10. Good dog", cover: "5b6689c9adfb6e8f793fbe05-61c0f479e08e76541842.jpg" },
+      { id: "ox-11", series: "oxford", seriesName: "牛津树", title: "11. The mud pie", cover: "71839d0afa851a46dfcea061-68ac05a625443d2d3ebb.jpg" },
+      { id: "ox-12", series: "oxford", seriesName: "牛津树", title: "12. What a din!", cover: "2bcbe188d03e4b1ce9d16b36-4d905669184d85913774.jpg" },
+      { id: "ox-13", series: "oxford", seriesName: "牛津树", title: "13. See me skip", cover: "fc161ca887e779ffc32a86be-97264e216f68a633a581.jpg" },
+      { id: "ox-14", series: "oxford", seriesName: "牛津树", title: "14. Who is it?", cover: "82b8e65c0e5eb8a7efb76a45-fde9811b4b24356a9457.jpg" },
+      { id: "ox-15", series: "oxford", seriesName: "牛津树", title: "15. Floppy Floppy", cover: "2508b90dee0e33e6789d2603-bb95cf904fd7c7b867b9.jpg" },
+      { id: "ox-16", series: "oxford", seriesName: "牛津树", title: "16. Six in a bed", cover: "6af940f9a7f3de2119bb9246-7a45eada6f511691a182.jpg" },
+      { id: "ox-17", series: "oxford", seriesName: "牛津树", title: "17. A good trick", cover: "49bc5071358a8478989bb1ef-558ee30333bf53c80793.jpg" },
+      { id: "ox-18", series: "oxford", seriesName: "牛津树", title: "18. Fun at the Beach", cover: "bg_20230513020518MCYWRYX6SS.png" },
+      { id: "ox-19", series: "oxford", seriesName: "牛津树", title: "19. The pancake", cover: "59417586587f657a655a9f6d-23036c76f3720ab79f7b.jpg" },
+      { id: "ox-20", series: "oxford", seriesName: "牛津树", title: "20. Hide and Seek", cover: "18045444d953eb368048eb15-1b8644528dc27a0a6115.jpg" },
+      { id: "ox-21", series: "oxford", seriesName: "牛津树", title: "21. Look at me", cover: "44337c9357cdb38ae45a0bc7-e0ab3f59db61e736078e.jpg" },
+      { id: "ox-22", series: "oxford", seriesName: "牛津树", title: "22. Reds and Blues", cover: "2a1c362e4758b2063fdaf210-23a66e40f8d4727f0b05.jpg" },
+      { id: "ox-23", series: "oxford", seriesName: "牛津树", title: "23. Go away, Floppy", cover: "42b0298df11767a53606380d-907d1c6e68ca5d64529d.jpg" },
+      { id: "ox-24", series: "oxford", seriesName: "牛津树", title: "24. Big feet", cover: "b5c968aaad2d4a7fd37a5ce9-f3db09b55cac1c6c509c.jpg" },
+      { id: "ox-25", series: "oxford", seriesName: "牛津树", title: "25. The Headache", cover: "b495cee9f1af07568321b074-730ca0bdd8c4373fa92b.jpg" },
+      { id: "ox-26", series: "oxford", seriesName: "牛津树", title: "26. Fancy Dress", cover: "5c52004ee53b53fabcc5d877-4b5fe978d7fcca7ddf44.jpg" },
+      { id: "ox-27", series: "oxford", seriesName: "牛津树", title: "27. At the park", cover: "38744cf40e967245de092fee-8cccf3ae0e76cfc22841.jpg" },
+      { id: "ox-28", series: "oxford", seriesName: "牛津树", title: "28. Push", cover: "007a3596c0fdf24b73f0db40-53e74eb1ecf999a0be19.jpg" },
+      { id: "ox-29", series: "oxford", seriesName: "牛津树", title: "29. Good old mum", cover: "768529245195ad4fdc24b1444940c3b3.jpg" },
+      { id: "ox-30", series: "oxford", seriesName: "牛津树", title: "30. The pet shop", cover: "07805fe80657b535474e9d7a-e31c368db59ee8e50f4b.jpg" },
+      { id: "ox-31", series: "oxford", seriesName: "牛津树", title: "31. Top Dog", cover: "069e9f18a941493474df0288-d8a71a5abb47e8d93d2e.jpg" },
+      { id: "ox-32", series: "oxford", seriesName: "牛津树", title: "32. Cats", cover: "b6149f0ebaf72095f507d9b852a32a46.jpg" },
+      { id: "ox-33", series: "oxford", seriesName: "牛津树", title: "33. The big carrot", cover: "b2b146badf0a9f4df10f4c64-734bd2dbac62db8af6d0.jpg" },
+      { id: "ox-34", series: "oxford", seriesName: "牛津树", title: "34. Floppy did this", cover: "8277e6d84fbf3e233aa39b0c-ab2eac47202b7eb1a498.jpg" },
+      { id: "ox-35", series: "oxford", seriesName: "牛津树", title: "35. Who is it?", cover: "bg_201901061207340PI53YCD5N.png" },
+      { id: "ox-36", series: "oxford", seriesName: "牛津树", title: "36. Clothes for Rain", cover: "24b5f719f4b17a339c6dd623-baeb57cd286d3081b7a3.jpg" },
+      { id: "ox-37", series: "oxford", seriesName: "牛津树", title: "37. Where is baby?", cover: "e60fc861dc17a54d0c8bd5d7-4f90009853e755d0707d.jpg" },
+      { id: "ox-38", series: "oxford", seriesName: "牛津树", title: "38. My Dad", cover: "ef7d1b5dba5208db421cd6e5-1fbbe080b8e4ae2848a6.jpg" },
+      { id: "ox-39", series: "oxford", seriesName: "牛津树", title: "39. Is Dad in here?", cover: "51f443b17c0370854781ed17-473057466aca7ec04e16.jpg" },
+      { id: "ox-40", series: "oxford", seriesName: "牛津树", title: "40. Mix,Mix,Mix", cover: "3af3317b45b21af86572645f-631f71dcf578d1377142.jpg" },
+      { id: "ox-41", series: "oxford", seriesName: "牛津树", title: "41. Is It", cover: "bg_20201206122231WZOIO0PVZ6.png" },
+      { id: "ox-42", series: "oxford", seriesName: "牛津树", title: "42. Get on", cover: "cc37fb59321f10fcf0564ac7-2d6fa257652c27adb419.jpg" },
+      { id: "ox-43", series: "oxford", seriesName: "牛津树", title: "43. Get Dad", cover: "0c5a879ac9ce01a134d33e0a-fe438ed89a81e2759158.jpg" },
+      { id: "ox-44", series: "oxford", seriesName: "牛津树", title: "44. Up You Go", cover: "49af1c39b7a26119992c7a27-9c7ff9d02bbbcc52aafa.jpg" },
+      { id: "ox-45", series: "oxford", seriesName: "牛津树", title: "45. I See", cover: "2716c5af34184887ef506e09-7786e1506b7181b8718e.jpg" },
+      { id: "ox-46", series: "oxford", seriesName: "牛津树", title: "46. Kipper's Diary", cover: "bg_202012110843075W2GJREVA8.png" },
+      { id: "ox-47", series: "oxford", seriesName: "牛津树", title: "47. What Dogs Like", cover: "e280c3a3ef9421f3b31af1d4-5739817097d5f624ea16.jpg" },
+      { id: "ox-48", series: "oxford", seriesName: "牛津树", title: "48. Presents for Dad", cover: "9805981c2a4e7466b126a574-52fb00d838565358489b.jpg" },
+      { id: "ox-49", series: "oxford", seriesName: "牛津树", title: "49. Look After Me", cover: "d258f09a02b6d14207d9c223-e404fb9da737505f375f.jpg" },
+      { id: "ox-50", series: "oxford", seriesName: "牛津树", title: "50. Go On,Mum!", cover: "35d9ae900e6db29488eaa203-23475a901e720c72a5a1.jpg" },
+      { id: "ox-51", series: "oxford", seriesName: "牛津树", title: "51. Go Away,Cat", cover: "c87f0bafa6de372e05f46496-de22eb26bd50c9ff9435.jpg" },
+      { id: "ox-52", series: "oxford", seriesName: "牛津树", title: "52. The Sandcastle", cover: "bcb67f09ca144753e9671daf-3329c4fd359690874094.jpg" },
+      { id: "ox-53", series: "oxford", seriesName: "牛津树", title: "53. Floppy's Bone", cover: "5ceae2b42fb9c842b1447d33-70d805e937d0b8f12a4b.jpg" },
+      { id: "ox-54", series: "oxford", seriesName: "牛津树", title: "54. Chip's Robot", cover: "cae4d35ffe1e181f3d110ca0-edee596e6895a89bfd4a.jpg" },
+      { id: "ox-55", series: "oxford", seriesName: "牛津树", title: "55. The Box of Treasure", cover: "507c72810fdb086c1e94fbe8-ea0b4c6607c2bcd55c38.jpg" },
+      { id: "ox-56", series: "oxford", seriesName: "牛津树", title: "56. One Wheel", cover: "794f6964fa61ab96c07e304e-b4290ca006fd69a783b8.jpg" },
+      { id: "ox-57", series: "oxford", seriesName: "牛津树", title: "57. What a Mess!", cover: "70c586087daae68665c3ccff-d56284896878eb2999e9.jpg" },
+      { id: "ox-58", series: "oxford", seriesName: "牛津树", title: "58. Making Faces", cover: "dfa5dbf7014c7f35bf690ad1-2431ce54318fc28f44c7.jpg" },
+      { id: "ox-59", series: "oxford", seriesName: "牛津树", title: "59. The Journey", cover: "e7f66489cad1d4d1122d67dc-45f3658d48f62ea10109.jpg" },
+      { id: "ox-60", series: "oxford", seriesName: "牛津树", title: "60. Goal!", cover: "a037b35eac91b70d32ef74b5-7697af2c5c4bb3f19d43.jpg" },
+      { id: "ox-61", series: "oxford", seriesName: "牛津树", title: "61. Who Did That?", cover: "2ec460ee4083e108a1c0aa51-9b96791e333b635f27af.jpg" },
+      { id: "ox-62", series: "oxford", seriesName: "牛津树", title: "62. Shopping", cover: "6868fb47bf7f34f1550b0b51-15a827f8a00c0e2fed0d.jpg" },
 
-    // 默认填入今天日期
-    document.getElementById("date").valueAsDate = new Date();
+      { id: "pe-01", series: "pearson", seriesName: "培生", title: "01. At the park", cover: "facca89c2d5ed9babf6fa474-a82c4b6116c1028798fd.jpg" },
+      { id: "pe-02", series: "pearson", seriesName: "培生", title: "02. My cushion", cover: "55b628e3916d27e605e273ed-be3b17122037e0f784b6.jpg" },
+      { id: "pe-03", series: "pearson", seriesName: "培生", title: "03. Super car", cover: "a0732e0297eadd4cad2d3a5a-ef95fd42c4b6d3065a82.jpg" },
+      { id: "pe-04", series: "pearson", seriesName: "培生", title: "04. Happy Birthday, Josie", cover: "e17dd51c6fac709db4288954-39a32e7bb90e4f707c6c.jpg" },
+      { id: "pe-05", series: "pearson", seriesName: "培生", title: "05. The princess and the dragon", cover: "f9f3ddfd7e5ba25e49f3cd29-11e2386ae58cef667443.jpg" },
+      { id: "pe-06", series: "pearson", seriesName: "培生", title: "06. Greed Giant", cover: "913a8f73bb25e428a2733df7-acb64b17176318472791.jpg" },
+      { id: "pe-07", series: "pearson", seriesName: "培生", title: "07. At the vet", cover: "16dc77cf2ccfdab03154d294-f465900bd54307d6a301.jpg" },
+      { id: "pe-08", series: "pearson", seriesName: "培生", title: "08. Abracadabra", cover: "077baea0e560145753f5f48a-8174dba2033e6da53f98.jpg" },
+      { id: "pe-09", series: "pearson", seriesName: "培生", title: "09. I like cars", cover: "dcc111006cc9b29b770bac99-232c0cebbc8f696db277.jpg" },
+      { id: "pe-10", series: "pearson", seriesName: "培生", title: "10. Dirty dog", cover: "100d10cf5580b22912b736e4-1ef0fb41defb9fbf5244.jpg" },
+      { id: "pe-11", series: "pearson", seriesName: "培生", title: "11. Something fishy", cover: "60dace99ebd6b38028e33907-9b35291716fc8aef2ed5.jpg" },
+      { id: "pe-12", series: "pearson", seriesName: "培生", title: "12. What is it", cover: "87dddbd7eeb5593325c58b3d-859313697ee7f501cf6b.jpg" },
+      { id: "pe-13", series: "pearson", seriesName: "培生", title: "13. All fall down", cover: "2dd2bcad52378cff328cca6c-7c5efd18395fee173869.jpg" },
+      { id: "pe-14", series: "pearson", seriesName: "培生", title: "14. Sports day", cover: "eaee99095aba813e7291ebe0-0c97f1dfd7d97d915490.jpg" },
+      { id: "pe-15", series: "pearson", seriesName: "培生", title: "15. Minibeasts", cover: "7576ce1a5115078798df025c-5f06c1c30a1a51a81d21.jpg" },
+      { id: "pe-16", series: "pearson", seriesName: "培生", title: "16. Fish Colours", cover: "bg_202304180225291LU6YCVZ05.png" },
+      { id: "pe-17", series: "pearson", seriesName: "培生", title: "17. Face painting", cover: "0ab396dd7eb0a2eccff58576-493bb2d73932cdee0c69.jpg" },
+      { id: "pe-18", series: "pearson", seriesName: "培生", title: "18. Big and Little", cover: "93fcb1a8b4af0abfe48b420c-d2ca5aa8c5b3b77ae548.jpg" },
+      { id: "pe-19", series: "pearson", seriesName: "培生", title: "19. Fruit Salad", cover: "bg_20230418025756QTHISKIPZ6.png" },
+      { id: "pe-20", series: "pearson", seriesName: "培生", title: "20. A jumper for James", cover: "9d76047ef241f5fc8df2544b-f4340b52c7ddcbaf5562.jpg" },
+      { id: "pe-21", series: "pearson", seriesName: "培生", title: "21. Big monster is running away", cover: "8674834b35f4b16da29d4d82-beec61eab97f34ad4925.jpg" },
+      { id: "pe-22", series: "pearson", seriesName: "培生", title: "22. What is in the box", cover: "bg_20230418045545R0M65BI1S3.png" },
+      { id: "pe-23", series: "pearson", seriesName: "培生", title: "23. I wish I was a bat", cover: "afb3bd1bb8446e1a52a2ca41-b0aad1a4a39236cf1ecc.jpg" },
+      { id: "pe-24", series: "pearson", seriesName: "培生", title: "24. The cow jumped over the moon", cover: "bg_20230418045434QSUX1YGI6R.png" },
+      { id: "pe-25", series: "pearson", seriesName: "培生", title: "25. Curly and the log", cover: "bg_20230418113405Y4FOLWV2Z5.png" },
+      { id: "pe-26", series: "pearson", seriesName: "培生", title: "26. Look out", cover: "bg_20230418031232TTFXXUB0Y8.png" },
+      { id: "pe-27", series: "pearson", seriesName: "培生", title: "27. The perfect pet", cover: "21c24e30844ce17d28764d25-03acdc2396dac737dc81.jpg" },
+      { id: "pe-28", series: "pearson", seriesName: "培生", title: "28. Up the tree", cover: "68a9ff205eae96d53095f0c7-ae1cb0c1d0f2d9f56bc0.jpg" },
+      { id: "pe-29", series: "pearson", seriesName: "培生", title: "29. Supermarket on Mars", cover: "ff1d2d3a8b6927c7a4c4836b-81792ce685023e425076.jpg" },
+      { id: "pe-30", series: "pearson", seriesName: "培生", title: "30. The hungry dragon", cover: "43d16a1f44164e1e02d970b9-2ba028f58cbd757ff098.jpg" },
+      { id: "pe-31", series: "pearson", seriesName: "培生", title: "31. Feeding time", cover: "67d63a9f9ebc6175bf066ed7-682aeeb9be2c3d152514.jpg" },
+      { id: "pe-32", series: "pearson", seriesName: "培生", title: "32. What a clown", cover: "17b7c9d0a40cbcc5c317763f-ddd7a408cd4a7d8e6555.jpg" },
+      { id: "pe-33", series: "pearson", seriesName: "培生", title: "33. Time for bed", cover: "bg_20230418042251SUY9771I1D.png" },
+      { id: "pe-34", series: "pearson", seriesName: "培生", title: "34. Fish facts", cover: "cf59dd69da2bacbfb8ef5213-3b2f17d33e4b014a8ca1.jpg" },
+      { id: "pe-35", series: "pearson", seriesName: "培生", title: "35. When I was a baby", cover: "65ebe8b932030f8e76598be8-62c59d2722366de0931c.jpg" }
+    ];
 
-    // 通用请求封装：WPS AirScript 要求 POST 且参数放在 Context.argv 中
-    async function callWpsApi(argvPayload) {
-      const res = await fetch("/api/wps", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ Context: { argv: argvPayload } })
+    const API_ENDPOINT = "/api/wps";
+    const IMG_BASE = "static/images/";
+    let selectedBook = null;
+    let currentSeriesFilter = "all";
+    let records = [];
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const today = new Date().toISOString().split("T")[0];
+      document.getElementById("read-date").value = today;
+
+      renderBookOptions();
+      loadLocalCache();
+      fetchRecords();
+    });
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 2500);
+    }
+
+    function switchTab(tabName, btnEl) {
+      document.querySelectorAll(".view-section").forEach(el => el.classList.remove("active"));
+      document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
+      document.getElementById("view-" + tabName).classList.add("active");
+      btnEl.classList.add("active");
+
+      if (tabName === "stats") renderStats();
+      if (tabName === "history") renderHistory();
+    }
+
+    function openBookModal() {
+      document.getElementById("book-modal").classList.add("open");
+    }
+
+    function closeBookModal() {
+      document.getElementById("book-modal").classList.remove("open");
+    }
+
+    function closeModalOnMask(e) {
+      if (e.target.id === "book-modal") closeBookModal();
+    }
+
+    function filterSeries(series, btn) {
+      currentSeriesFilter = series;
+      document.querySelectorAll(".tab-chip").forEach(c => c.classList.remove("active"));
+      btn.classList.add("active");
+      renderBookOptions();
+    }
+
+    function renderBookOptions() {
+      const keyword = document.getElementById("book-search").value.trim().toLowerCase();
+      const container = document.getElementById("book-options-container");
+
+      const filtered = BOOKS.filter(b => {
+        const matchSeries = currentSeriesFilter === "all" || b.series === currentSeriesFilter;
+        const matchKw = b.title.toLowerCase().includes(keyword) || b.seriesName.includes(keyword);
+        return matchSeries && matchKw;
       });
-      return res.json();
-    }
 
-    // 读取列表
-    async function loadRecords() {
-      const listEl = document.getElementById("list");
-      listEl.innerHTML = "正在从 WPS 云文档读取...";
-      try {
-        const res = await callWpsApi({ action: "list" });
-        // AirScript 返回结果通常包裹在 data.result 中
-        const rows = res?.data?.result?.data || [];
-        if (!rows.length) {
-          listEl.innerHTML = "暂无记录";
-          return;
-        }
-        listEl.innerHTML = rows.map(r => `
-          <div class="item">
-            <strong>${r.title}</strong>
-            <div class="meta">${r.date} · ${r.minutes}</div>
-            <div>${r.note}</div>
-          </div>
-        `).join("");
-      } catch (err) {
-        listEl.innerHTML = "读取失败（请检查控制台跨域或 Token 配置）";
-        console.error(err);
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="empty-state">未找到匹配的绘本</div>`;
+        return;
       }
+
+      container.innerHTML = filtered.map(book => `
+        <div class="book-option-row" onclick="selectBook('${book.id}')">
+          <img class="book-cover-thumb" src="${IMG_BASE}${book.cover}" loading="lazy" alt="${book.title}" />
+          <div class="book-info-text">
+            <span class="book-series-badge ${book.series}">${book.seriesName}</span>
+            <div class="book-title-text">${book.title}</div>
+          </div>
+        </div>
+      `).join("");
     }
 
-    // 新增记录
-    async function addRecord() {
-      const btn = document.getElementById("submitBtn");
-      const payload = {
-        action: "add",
-        date: document.getElementById("date").value,
-        title: document.getElementById("title").value.trim(),
-        minutes: document.getElementById("minutes").value.trim(),
-        note: document.getElementById("note").value.trim()
-      };
-      if (!payload.title) return alert("请填写书名或文章");
+    function selectBook(bookId) {
+      selectedBook = BOOKS.find(b => b.id === bookId);
+      if (!selectedBook) return;
 
-      btn.disabled = true;
-      btn.textContent = "保存中...";
+      const box = document.getElementById("selected-book-box");
+      box.classList.add("selected");
+
+      const img = document.getElementById("preview-cover");
+      img.src = IMG_BASE + selectedBook.cover;
+      img.style.display = "block";
+
+      document.getElementById("preview-placeholder").style.display = "none";
+      document.getElementById("preview-detail").style.display = "block";
+
+      const badge = document.getElementById("preview-series");
+      badge.className = "book-series-badge " + selectedBook.series;
+      badge.textContent = selectedBook.seriesName;
+
+      document.getElementById("preview-title").textContent = selectedBook.title;
+      closeBookModal();
+    }
+
+    function loadLocalCache() {
       try {
-        await callWpsApi(payload);
-        document.getElementById("title").value = "";
-        document.getElementById("note").value = "";
-        await loadRecords();
+        const cached = localStorage.getItem("reading_records_cache");
+        if (cached) records = JSON.parse(cached);
+      } catch (e) {}
+    }
+
+    function saveLocalCache() {
+      try {
+        localStorage.setItem("reading_records_cache", JSON.stringify(records));
+      } catch (e) {}
+    }
+
+    async function saveRecord() {
+      const date = document.getElementById("read-date").value;
+      const note = document.getElementById("read-note").value.trim();
+
+      if (!date) return showToast("请选择阅读日期");
+      if (!selectedBook) return showToast("请先选择一本绘本");
+
+      const btn = document.getElementById("submit-btn");
+      btn.disabled = true;
+      btn.textContent = "正在保存...";
+
+      const newRecord = {
+        id: Date.now().toString(),
+        date: date,
+        bookId: selectedBook.id,
+        series: selectedBook.seriesName,
+        title: selectedBook.title,
+        cover: selectedBook.cover,
+        note: note
+      };
+
+      try {
+        const res = await fetch(API_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "add",
+            record: newRecord
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "保存失败");
+
+        records.unshift(newRecord);
+        saveLocalCache();
+        document.getElementById("read-note").value = "";
+        showToast("已成功保存到 WPS 云文档");
       } catch (err) {
-        alert("保存失败，请查看浏览器控制台报错");
-        console.error(err);
+        records.unshift(newRecord);
+        saveLocalCache();
+        showToast("云端同步异常(" + err.message + ")，已暂存本地");
       } finally {
         btn.disabled = false;
         btn.textContent = "保存到 WPS 云文档";
       }
     }
 
-    loadRecords();
+    async function fetchRecords() {
+      try {
+        const res = await fetch(API_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "list" })
+        });
+        const data = await res.json();
+        const remoteList = Array.isArray(data) ? data : (data.records || data.data);
+        if (Array.isArray(remoteList)) {
+          records = remoteList;
+          saveLocalCache();
+          renderStats();
+          renderHistory();
+          showToast("同步成功");
+        }
+      } catch (err) {
+        console.warn("拉取远端数据失败，使用本地缓存:", err);
+      }
+    }
+
+    function renderStats() {
+      const container = document.getElementById("stats-list");
+      const summaryEl = document.getElementById("stats-summary-text");
+
+      if (records.length === 0) {
+        summaryEl.textContent = "共读过 0 本书，累计 0 次";
+        container.innerHTML = `<div class="empty-state">暂无阅读记录，快去打卡第一本书吧！</div>`;
+        return;
+      }
+
+      const map = new Map();
+      records.forEach(item => {
+        const matchedIndex = BOOKS.findIndex(b => b.id === item.bookId || b.title === item.title);
+        const matched = matchedIndex !== -1 ? BOOKS[matchedIndex] : null;
+        const key = matched ? matched.id : (item.bookId || item.title);
+
+        if (!map.has(key)) {
+          map.set(key, {
+            orderIndex: matchedIndex !== -1 ? matchedIndex : 99999,
+            title: item.title,
+            series: item.series || (matched ? matched.seriesName : "绘本"),
+            seriesKey: matched ? matched.series : "oxford",
+            cover: item.cover || (matched ? matched.cover : ""),
+            entries: []
+          });
+        }
+        map.get(key).entries.push({ date: item.date, note: item.note });
+      });
+
+      // 按书目原始编号顺序排列（牛津树 01->62，培生 01->35）
+      const grouped = Array.from(map.values()).sort((a, b) => {
+        if (a.orderIndex !== b.orderIndex) {
+          return a.orderIndex - b.orderIndex;
+        }
+        return (a.title || "").localeCompare(b.title || "");
+      });
+
+      summaryEl.textContent = `共读过 ${grouped.length} 本书，累计 ${records.length} 次`;
+
+      container.innerHTML = grouped.map(book => {
+        book.entries.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+        const dateTagsHtml = book.entries.map(e => `<span class="date-tag">${e.date}</span>`).join("");
+        const notesHtml = book.entries
+          .filter(e => e.note)
+          .map(e => `<div class="note-box"><strong>${e.date}：</strong>${escapeHtml(e.note)}</div>`)
+          .join("");
+
+        return `
+          <div class="card">
+            <div class="record-item">
+              <img class="book-cover-thumb" src="${IMG_BASE}${book.cover}" loading="lazy" alt="" />
+              <div class="record-content">
+                <div class="record-top">
+                  <span class="book-series-badge ${book.seriesKey}">${book.series}</span>
+                  <span class="count-pill">读过 ${book.entries.length} 次</span>
+                </div>
+                <div class="book-title-text" style="white-space:normal;">${book.title}</div>
+                <div class="date-tags">${dateTagsHtml}</div>
+                ${notesHtml}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderHistory() {
+      const container = document.getElementById("history-list");
+      if (records.length === 0) {
+        container.innerHTML = `<div class="empty-state">暂无历史明细</div>`;
+        return;
+      }
+
+      const sorted = [...records].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+      container.innerHTML = sorted.map(item => {
+        const matched = BOOKS.find(b => b.id === item.bookId || b.title === item.title);
+        const cover = item.cover || (matched ? matched.cover : "");
+        const series = item.series || (matched ? matched.seriesName : "绘本");
+        const seriesKey = matched ? matched.series : "oxford";
+
+        return `
+          <div class="card">
+            <div class="record-item">
+              <img class="book-cover-thumb" src="${IMG_BASE}${cover}" loading="lazy" alt="" />
+              <div class="record-content">
+                <div class="record-top">
+                  <span class="book-series-badge ${seriesKey}">${series}</span>
+                  <span style="font-size:13px; color:#64748b; font-weight:500;">${item.date}</span>
+                </div>
+                <div class="book-title-text" style="white-space:normal;">${item.title}</div>
+                ${item.note ? `<div class="note-box">${escapeHtml(item.note)}</div>` : ""}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
   </script>
 </body>
 </html>
