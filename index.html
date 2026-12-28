@@ -14,6 +14,8 @@
       --text-sub: #64748b;
       --border: #e2e8f0;
       --success: #10b981;
+      --danger: #ef4444;
+      --danger-light: #fef2f2;
     }
 
     * {
@@ -251,6 +253,22 @@
       border-radius: 0 6px 6px 0;
     }
 
+    .delete-btn {
+      background: var(--danger-light);
+      border: 1px solid #fecaca;
+      color: var(--danger);
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 6px;
+      cursor: pointer;
+      padding: 3px 9px;
+      flex-shrink: 0;
+    }
+
+    .delete-btn:active {
+      opacity: 0.7;
+    }
+
     .modal-mask {
       position: fixed;
       inset: 0;
@@ -399,6 +417,8 @@
       font-size: 13px;
       z-index: 100;
       display: none;
+      max-width: 90vw;
+      text-align: center;
     }
 
     .empty-state {
@@ -413,7 +433,7 @@
 
   <header>
     <h1>英语阅读记录本</h1>
-    <button class="sync-btn" onclick="fetchRecords()">刷新同步</button>
+    <button class="sync-btn" onclick="fetchRecords(true)">刷新同步</button>
   </header>
 
   <div id="toast" class="toast"></div>
@@ -452,6 +472,7 @@
     <section id="view-stats" class="view-section">
       <div class="summary-header">
         <span id="stats-summary-text">共读过 0 本书，累计 0 次</span>
+        <span>按书本顺序排列</span>
       </div>
       <div id="stats-list"></div>
     </section>
@@ -599,8 +620,11 @@
       { id: "pe-35", series: "pearson", seriesName: "培生", title: "35. When I was a baby", cover: "65ebe8b932030f8e76598be8-62c59d2722366de0931c.jpg" }
     ];
 
+    const BOOK_ORDER_MAP = new Map(BOOKS.map((b, idx) => [b.id, idx]));
+
     const API_ENDPOINT = "/api/wps";
     const IMG_BASE = "static/images/";
+    const CACHE_KEY = "reading_records_cache_v1";
     let selectedBook = null;
     let currentSeriesFilter = "all";
     let records = [];
@@ -611,14 +635,15 @@
 
       renderBookOptions();
       loadLocalCache();
-      fetchRecords();
+      fetchRecords(false);
     });
 
     function showToast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.style.display = "block";
-      setTimeout(() => { el.style.display = "none"; }, 2500);
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { el.style.display = "none"; }, 2800);
     }
 
     function switchTab(tabName, btnEl) {
@@ -643,21 +668,21 @@
       if (e.target.id === "book-modal") closeBookModal();
     }
 
-    function filterSeries(series, btn) {
+    function filterSeries(series, btnEl) {
       currentSeriesFilter = series;
-      document.querySelectorAll(".tab-chip").forEach(c => c.classList.remove("active"));
-      btn.classList.add("active");
+      document.querySelectorAll(".tab-chip").forEach(el => el.classList.remove("active"));
+      btnEl.classList.add("active");
       renderBookOptions();
     }
 
     function renderBookOptions() {
-      const keyword = document.getElementById("book-search").value.trim().toLowerCase();
+      const keyword = (document.getElementById("book-search").value || "").trim().toLowerCase();
       const container = document.getElementById("book-options-container");
 
       const filtered = BOOKS.filter(b => {
         const matchSeries = currentSeriesFilter === "all" || b.series === currentSeriesFilter;
-        const matchKw = b.title.toLowerCase().includes(keyword) || b.seriesName.includes(keyword);
-        return matchSeries && matchKw;
+        const matchKey = !keyword || b.title.toLowerCase().includes(keyword) || b.id.toLowerCase().includes(keyword);
+        return matchSeries && matchKey;
       });
 
       if (filtered.length === 0) {
@@ -665,118 +690,150 @@
         return;
       }
 
-      container.innerHTML = filtered.map(book => `
-        <div class="book-option-row" onclick="selectBook('${book.id}')">
-          <img class="book-cover-thumb" src="${IMG_BASE}${book.cover}" loading="lazy" alt="${book.title}" />
+      container.innerHTML = filtered.map(b => `
+        <div class="book-option-row" onclick="selectBook('${b.id}')">
+          <img class="book-cover-thumb" src="${IMG_BASE + b.cover}" onerror="this.style.visibility='hidden'" alt="" />
           <div class="book-info-text">
-            <span class="book-series-badge ${book.series}">${book.seriesName}</span>
-            <div class="book-title-text">${book.title}</div>
+            <span class="book-series-badge ${b.series}">${b.seriesName}</span>
+            <div class="book-title-text">${b.title}</div>
           </div>
         </div>
       `).join("");
     }
 
     function selectBook(bookId) {
-      selectedBook = BOOKS.find(b => b.id === bookId);
+      selectedBook = BOOKS.find(b => b.id === bookId) || null;
       if (!selectedBook) return;
 
-      const box = document.getElementById("selected-book-box");
-      box.classList.add("selected");
-
-      const img = document.getElementById("preview-cover");
-      img.src = IMG_BASE + selectedBook.cover;
-      img.style.display = "block";
-
+      document.getElementById("selected-book-box").classList.add("selected");
       document.getElementById("preview-placeholder").style.display = "none";
       document.getElementById("preview-detail").style.display = "block";
 
-      const badge = document.getElementById("preview-series");
-      badge.className = "book-series-badge " + selectedBook.series;
-      badge.textContent = selectedBook.seriesName;
+      const imgEl = document.getElementById("preview-cover");
+      imgEl.src = IMG_BASE + selectedBook.cover;
+      imgEl.style.display = "block";
+
+      const badgeEl = document.getElementById("preview-series");
+      badgeEl.textContent = selectedBook.seriesName;
+      badgeEl.className = "book-series-badge " + selectedBook.series;
 
       document.getElementById("preview-title").textContent = selectedBook.title;
       closeBookModal();
     }
 
+    async function callWpsApi(payload) {
+      const res = await fetch(API_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const raw = await res.json();
+      if (!res.ok) {
+        throw new Error(raw.error || `HTTP ${res.status}`);
+      }
+
+      const data = raw?.data?.result !== undefined
+        ? raw.data.result
+        : (raw?.result !== undefined ? raw.result : raw);
+
+      if (raw?.error) {
+        throw new Error(raw.error);
+      }
+      if (!data || data.success === false) {
+        throw new Error((data && data.error) || "WPS 脚本返回失败");
+      }
+      return data;
+    }
+
     function loadLocalCache() {
       try {
-        const cached = localStorage.getItem("reading_records_cache");
-        if (cached) records = JSON.parse(cached);
+        const cached = localStorage.getItem(CACHE_KEY);
+        if (cached) {
+          records = JSON.parse(cached);
+          renderStats();
+          renderHistory();
+        }
       } catch (e) {}
     }
 
     function saveLocalCache() {
       try {
-        localStorage.setItem("reading_records_cache", JSON.stringify(records));
+        localStorage.setItem(CACHE_KEY, JSON.stringify(records));
       } catch (e) {}
+    }
+
+    async function fetchRecords(notify = false) {
+      try {
+        if (notify) showToast("正在同步 WPS 数据...");
+        const data = await callWpsApi({ action: "list" });
+        records = Array.isArray(data.records) ? data.records : [];
+        saveLocalCache();
+        renderStats();
+        renderHistory();
+        if (notify) showToast("同步成功");
+      } catch (err) {
+        console.error(err);
+        if (notify) showToast("同步失败：" + err.message);
+      }
     }
 
     async function saveRecord() {
       const date = document.getElementById("read-date").value;
       const note = document.getElementById("read-note").value.trim();
 
-      if (!date) return showToast("请选择阅读日期");
-      if (!selectedBook) return showToast("请先选择一本绘本");
+      if (!date) {
+        showToast("请选择阅读日期");
+        return;
+      }
+      if (!selectedBook) {
+        showToast("请先选择一本绘本");
+        return;
+      }
 
       const btn = document.getElementById("submit-btn");
       btn.disabled = true;
-      btn.textContent = "正在保存...";
+      btn.textContent = "正在保存到 WPS...";
 
-      const newRecord = {
-        id: Date.now().toString(),
+      const newRec = {
+        id: String(Date.now()),
         date: date,
-        bookId: selectedBook.id,
         series: selectedBook.seriesName,
         title: selectedBook.title,
+        bookId: selectedBook.id,
         cover: selectedBook.cover,
         note: note
       };
 
       try {
-        const res = await fetch(API_ENDPOINT, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "add",
-            record: newRecord
-          })
-        });
-
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "保存失败");
-
-        records.unshift(newRecord);
+        await callWpsApi({ action: "add", record: newRec });
+        records.unshift(newRec);
         saveLocalCache();
         document.getElementById("read-note").value = "";
-        showToast("已成功保存到 WPS 云文档");
+        showToast("✅ 已保存到 WPS 云文档");
+        renderStats();
+        renderHistory();
       } catch (err) {
-        records.unshift(newRecord);
-        saveLocalCache();
-        showToast("云端同步异常(" + err.message + ")，已暂存本地");
+        console.error(err);
+        showToast("❌ 保存失败：" + err.message);
       } finally {
         btn.disabled = false;
         btn.textContent = "保存到 WPS 云文档";
       }
     }
 
-    async function fetchRecords() {
+    async function deleteRecord(id) {
+      if (!confirm("确定删除这条阅读记录吗？将同步从 WPS 表格中移除。")) return;
       try {
-        const res = await fetch(API_ENDPOINT, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "list" })
-        });
-        const data = await res.json();
-        const remoteList = Array.isArray(data) ? data : (data.records || data.data);
-        if (Array.isArray(remoteList)) {
-          records = remoteList;
-          saveLocalCache();
-          renderStats();
-          renderHistory();
-          showToast("同步成功");
-        }
+        showToast("正在删除...");
+        await callWpsApi({ action: "delete", id: id });
+        records = records.filter(r => String(r.id) !== String(id));
+        saveLocalCache();
+        renderStats();
+        renderHistory();
+        showToast("✅ 已删除");
       } catch (err) {
-        console.warn("拉取远端数据失败，使用本地缓存:", err);
+        showToast("❌ 删除失败：" + err.message);
       }
     }
 
@@ -784,51 +841,52 @@
       const container = document.getElementById("stats-list");
       const summaryEl = document.getElementById("stats-summary-text");
 
-      if (records.length === 0) {
-        summaryEl.textContent = "共读过 0 本书，累计 0 次";
-        container.innerHTML = `<div class="empty-state">暂无阅读记录，快去打卡第一本书吧！</div>`;
+      const map = new Map();
+      records.forEach(r => {
+        const key = r.bookId || r.title;
+        if (!map.has(key)) {
+          map.set(key, {
+            bookId: r.bookId || "",
+            title: r.title,
+            series: r.series,
+            cover: r.cover,
+            dates: []
+          });
+        }
+        map.get(key).dates.push(r.date);
+      });
+
+      // 按书本顺序排序（牛津树 01~62 -> 培生 01~35）
+      const list = Array.from(map.values()).sort((a, b) => {
+        const orderA = BOOK_ORDER_MAP.has(a.bookId) ? BOOK_ORDER_MAP.get(a.bookId) : 9999;
+        const orderB = BOOK_ORDER_MAP.has(b.bookId) ? BOOK_ORDER_MAP.get(b.bookId) : 9999;
+        if (orderA !== orderB) return orderA - orderB;
+        return (a.title || "").localeCompare(b.title || "");
+      });
+
+      summaryEl.textContent = `共读过 ${list.length} 本书，累计 ${records.length} 次`;
+
+      if (list.length === 0) {
+        container.innerHTML = `<div class="empty-state">暂无阅读统计记录</div>`;
         return;
       }
 
-      const map = new Map();
-      records.forEach(item => {
-        const key = item.bookId || item.title;
-        if (!map.has(key)) {
-          const matched = BOOKS.find(b => b.id === item.bookId || b.title === item.title);
-          map.set(key, {
-            title: item.title,
-            series: item.series || (matched ? matched.seriesName : "绘本"),
-            seriesKey: matched ? matched.series : "oxford",
-            cover: item.cover || (matched ? matched.cover : ""),
-            entries: []
-          });
-        }
-        map.get(key).entries.push({ date: item.date, note: item.note });
-      });
-
-      const grouped = Array.from(map.values()).sort((a, b) => b.entries.length - a.entries.length);
-      summaryEl.textContent = `共读过 ${grouped.length} 本书，累计 ${records.length} 次`;
-
-      container.innerHTML = grouped.map(book => {
-        book.entries.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-        const dateTagsHtml = book.entries.map(e => `<span class="date-tag">${e.date}</span>`).join("");
-        const notesHtml = book.entries
-          .filter(e => e.note)
-          .map(e => `<div class="note-box"><strong>${e.date}：</strong>${escapeHtml(e.note)}</div>`)
-          .join("");
-
+      container.innerHTML = list.map(item => {
+        const badgeClass = item.series === "牛津树" ? "oxford" : (item.series === "培生" ? "pearson" : "");
+        const sortedDates = [...item.dates].sort((a, b) => (b || "").localeCompare(a || ""));
         return `
           <div class="card">
             <div class="record-item">
-              <img class="book-cover-thumb" src="${IMG_BASE}${book.cover}" loading="lazy" alt="" />
+              <img class="book-cover-thumb" src="${IMG_BASE + item.cover}" onerror="this.style.visibility='hidden'" alt="" />
               <div class="record-content">
                 <div class="record-top">
-                  <span class="book-series-badge ${book.seriesKey}">${book.series}</span>
-                  <span class="count-pill">读过 ${book.entries.length} 次</span>
+                  <span class="book-series-badge ${badgeClass}">${item.series || "绘本"}</span>
+                  <span class="count-pill">读过 ${item.dates.length} 次</span>
                 </div>
-                <div class="book-title-text" style="white-space:normal;">${book.title}</div>
-                <div class="date-tags">${dateTagsHtml}</div>
-                ${notesHtml}
+                <div class="book-title-text">${item.title}</div>
+                <div class="date-tags">
+                  ${sortedDates.map(d => `<span class="date-tag">${d}</span>`).join("")}
+                </div>
               </div>
             </div>
           </div>
@@ -839,41 +897,31 @@
     function renderHistory() {
       const container = document.getElementById("history-list");
       if (records.length === 0) {
-        container.innerHTML = `<div class="empty-state">暂无历史明细</div>`;
+        container.innerHTML = `<div class="empty-state">暂无历史阅读记录</div>`;
         return;
       }
 
-      const sorted = [...records].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-      container.innerHTML = sorted.map(item => {
-        const matched = BOOKS.find(b => b.id === item.bookId || b.title === item.title);
-        const cover = item.cover || (matched ? matched.cover : "");
-        const series = item.series || (matched ? matched.seriesName : "绘本");
-        const seriesKey = matched ? matched.series : "oxford";
+      const sorted = [...records].sort((a, b) => {
+        const dateDiff = (b.date || "").localeCompare(a.date || "");
+        if (dateDiff !== 0) return dateDiff;
+        return String(b.id || "").localeCompare(String(a.id || ""));
+      });
 
-        return `
-          <div class="card">
-            <div class="record-item">
-              <img class="book-cover-thumb" src="${IMG_BASE}${cover}" loading="lazy" alt="" />
-              <div class="record-content">
-                <div class="record-top">
-                  <span class="book-series-badge ${seriesKey}">${series}</span>
-                  <span style="font-size:13px; color:#64748b; font-weight:500;">${item.date}</span>
-                </div>
-                <div class="book-title-text" style="white-space:normal;">${item.title}</div>
-                ${item.note ? `<div class="note-box">${escapeHtml(item.note)}</div>` : ""}
+      container.innerHTML = sorted.map(r => `
+        <div class="card">
+          <div class="record-item">
+            <img class="book-cover-thumb" src="${IMG_BASE + r.cover}" onerror="this.style.visibility='hidden'" alt="" />
+            <div class="record-content">
+              <div class="record-top">
+                <span style="font-size:12px; color:#64748b;">📅 ${r.date} · ${r.series || ""}</span>
+                <button class="delete-btn" onclick="deleteRecord('${String(r.id).replace(/'/g, "\'")}')">删除</button>
               </div>
+              <div class="book-title-text">${r.title}</div>
+              ${r.note ? `<div class="note-box">${r.note}</div>` : ""}
             </div>
           </div>
-        `;
-      }).join("");
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        </div>
+      `).join("");
     }
   </script>
 </body>
